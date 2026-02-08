@@ -115,6 +115,121 @@ def user_register():
         cursor.close()
         conn.close()
 
+
+# -------------------------- 用户管理接口：查询所有用户 --------------------------
+@app.route('/api/user/list', methods=['GET'])
+def get_user_list():
+    conn, cursor = get_mysql_conn()
+    if not conn:
+        return jsonify({'code': 500, 'msg': cursor})
+    try:
+        sql = "SELECT id, username, is_admin FROM user_info ORDER BY id DESC"
+        cursor.execute(sql)
+        user_list = cursor.fetchall()
+        return jsonify({
+            'code': 200,
+            'msg': '获取用户列表成功',
+            'data': user_list
+        })
+    except Exception as e:
+        return jsonify({'code': 500, 'msg': f'服务器异常：{str(e)}'})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+# -------------------------- 用户管理接口：新增用户 --------------------------
+@app.route('/api/user/add', methods=['POST'])
+def add_user():
+    req_data = request.get_json()
+    username = req_data.get('username')
+    password = req_data.get('password')
+    is_admin = int(req_data.get('is_admin', 0))
+
+    # 基础校验
+    if not all([username, password]):
+        return jsonify({'code': 400, 'msg': '用户名和密码不能为空'})
+    if len(username) < 3 or len(username) > 10:
+        return jsonify({'code': 400, 'msg': '用户名长度需3-10位'})
+    if len(password) < 6 or len(password) > 16:
+        return jsonify({'code': 400, 'msg': '密码长度需6-16位'})
+
+    conn, cursor = get_mysql_conn()
+    if not conn:
+        return jsonify({'code': 500, 'msg': cursor})
+    try:
+        # 检查用户名是否已存在
+        cursor.execute("SELECT * FROM user_info WHERE username = %s", (username,))
+        if cursor.fetchone():
+            return jsonify({'code': 400, 'msg': '用户名已存在'})
+        # 插入新用户
+        sql = "INSERT INTO user_info (username, password, is_admin) VALUES (%s, %s, %s)"
+        cursor.execute(sql, (username, password, is_admin))
+        conn.commit()
+        return jsonify({'code': 200, 'msg': '新增用户成功'})
+    except IntegrityError:
+        return jsonify({'code': 400, 'msg': '用户名已存在'})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'code': 500, 'msg': f'服务器异常：{str(e)}'})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+# -------------------------- 用户管理接口：编辑用户 --------------------------
+@app.route('/api/user/edit', methods=['PUT'])
+def edit_user():
+    req_data = request.get_json()
+    user_id = req_data.get('id')
+    password = req_data.get('password')
+    is_admin = int(req_data.get('is_admin', 0))
+
+    if not user_id:
+        return jsonify({'code': 400, 'msg': '用户ID不能为空'})
+
+    conn, cursor = get_mysql_conn()
+    if not conn:
+        return jsonify({'code': 500, 'msg': cursor})
+    try:
+        # 构建更新SQL（密码为空则不更新密码）
+        if password:
+            sql = "UPDATE user_info SET password = %s, is_admin = %s WHERE id = %s"
+            cursor.execute(sql, (password, is_admin, user_id))
+        else:
+            sql = "UPDATE user_info SET is_admin = %s WHERE id = %s"
+            cursor.execute(sql, (is_admin, user_id))
+        conn.commit()
+        return jsonify({'code': 200, 'msg': '编辑用户成功'})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'code': 500, 'msg': f'服务器异常：{str(e)}'})
+    finally:
+        cursor.close()
+        conn.close()
+
+
+# -------------------------- 用户管理接口：删除用户 --------------------------
+@app.route('/api/user/delete/<int:user_id>', methods=['DELETE'])
+def delete_user(user_id):
+    if user_id == 1:  # 保护默认管理员账号
+        return jsonify({'code': 400, 'msg': '禁止删除默认管理员'})
+
+    conn, cursor = get_mysql_conn()
+    if not conn:
+        return jsonify({'code': 500, 'msg': cursor})
+    try:
+        sql = "DELETE FROM user_info WHERE id = %s"
+        cursor.execute(sql, (user_id,))
+        conn.commit()
+        return jsonify({'code': 200, 'msg': '删除用户成功'})
+    except Exception as e:
+        conn.rollback()
+        return jsonify({'code': 500, 'msg': f'服务器异常：{str(e)}'})
+    finally:
+        cursor.close()
+        conn.close()
+
 # -------------------------- 启动后端服务 --------------------------
 if __name__ == '__main__':
     # 运行Flask：主机0.0.0.0（外部可访问），端口5000（前端后续请求该端口），调试模式True（开发环境）

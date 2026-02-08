@@ -9,10 +9,12 @@
       active-text-color="#e64340"
       default-active="1"
       class="admin-left-nav"
+      @select="handleMenuSelect"
     >
-      <!-- 导航标题保留 -->
-      <div class="nav-title">管理员中心</div>
+
       <!-- 新菜单项：1-8连续index + 贴合业务图标 -->
+<div class="nav-title">管理员中心</div>
+      <!-- 菜单项index与路由映射（保持原有样式，仅逻辑绑定） -->
       <el-menu-item index="1">
         <el-icon><User /></el-icon>
         <span>用户管理</span>
@@ -47,9 +49,9 @@
       </el-menu-item>
     </el-menu>
 
-    <!-- 右侧主体内容：包含顶部导航 + 管理员卡片，自适应剩余宽度 -->
+   <!-- 右侧主体内容：修改为路由视图（核心！） -->
     <div class="admin-main-content">
-      <!-- 顶部固定导航栏：原有功能完全保留（首页左、用户名下拉退出右） -->
+      <!-- 顶部导航保留不变 -->
       <div class="admin-nav-fixed">
         <div class="nav-content-adaptive">
           <div class="nav-home" @click="toHome">
@@ -72,35 +74,9 @@
         </div>
       </div>
 
-      <!-- 管理员卡片：原有内容完全保留，仅适配新布局 -->
-      <div class="card-container">
-        <el-card class="admin-welcome-card" shadow="hover">
-          <h2 class="admin-welcome-title">⚡ 管理员专属欢迎页</h2>
-          <div class="admin-info">
-            <el-icon class="admin-icon"><UserFilled /></el-icon>
-            <p>尊敬的管理员：<span class="admin-name">{{ username }}</span></p>
-            <p>您的身份：<el-tag type="danger" size="large">超级管理员</el-tag></p>
-            <p>登录时间：<span>{{ loginTime }}</span></p>
-          </div>
-          <el-divider></el-divider>
-          <div class="admin-func">
-            <h3>📌 管理员功能</h3>
-            <el-row gutter="20" class="func-buttons">
-              <el-col :span="12">
-                <el-button type="primary" icon="User" size="large" block>用户管理</el-button>
-              </el-col>
-              <el-col :span="12">
-                <el-button type="warning" icon="Setting" size="large" block>系统设置</el-button>
-              </el-col>
-              <el-col :span="12" style="margin-top: 10px;">
-                <el-button type="info" icon="DataBoard" size="large" block>数据统计</el-button>
-              </el-col>
-              <el-col :span="12" style="margin-top: 10px;">
-                <el-button type="success" icon="Tools" size="large" block>系统维护</el-button>
-              </el-col>
-            </el-row>
-          </div>
-        </el-card>
+      <!-- 核心修改：将原有卡片替换为路由视图，展示菜单对应的页面 -->
+      <div class="admin-content-wrapper">
+        <router-view />
       </div>
     </div>
   </div>
@@ -119,20 +95,35 @@ const userInfo = JSON.parse(localStorage.getItem('userInfo') || '{}')
 const username = ref(userInfo.username || '未知管理员')
 const loginTime = ref(new Date().toLocaleString())
 
-// 首页跳转：原有逻辑
+// 新增：菜单选择事件处理函数
+const handleMenuSelect = (index) => {
+  // 菜单index与路由的映射表（可扩展其他菜单）
+  const menuRouteMap = {
+    '1': '/user-management', // 用户管理
+    '2': '/admin/face-recognition', // 示例：人脸识别效果（后续可创建组件）
+    // 其他菜单index对应路由...
+  }
+  // 根据index跳转对应路由
+  const targetRoute = menuRouteMap[index]
+  if (targetRoute) {
+    router.push(targetRoute)
+  } else {
+    ElMessage.warning('该功能页面暂未开发')
+  }
+}
+
+// 原有toHome逻辑修改：跳回管理员首页
 const toHome = () => {
   router.push('/admin-welcome')
   ElMessage.info('已回到管理员首页')
 }
 
-// 退出登录：原有逻辑（顶部下拉菜单绑定）
 const handleLogout = () => {
   localStorage.removeItem('userInfo')
   ElMessage.success('管理员退出登录成功！')
   router.push('/login')
 }
 
-// 权限验证：原有逻辑
 onMounted(() => {
   const info = JSON.parse(localStorage.getItem('userInfo') || 'null')
   if (!info || !info.is_admin) {
@@ -149,23 +140,30 @@ onMounted(() => {
   height: 100vh;
   display: flex;
   background-color: #f5f7fa;
-  overflow: hidden; /* 防止整体滚动 */
+  overflow: hidden;
 }
 
-/* 🌟 左侧垂直固定导航栏：核心样式（你设置的150px宽度保留） */
 .admin-left-nav {
-  width: 200px; /* 固定宽度 */
-  height: 100vh; /* 占满屏幕高度 */
+  width: 200px;
+  height: 100vh;
   background-color: #fff !important;
   border-right: 1px solid #f0f0f0;
-  box-shadow: 2px 0 8px rgba(230, 67, 64, 0.08); /* 红系浅阴影，贴合风格 */
-  z-index: 99; /* 低于顶部导航(999)，不遮挡用户名下拉 */
+  box-shadow: 2px 0 8px rgba(230, 67, 64, 0.08);
+  z-index: 99;
   padding-top: 16px !important;
-  /* 红色系菜单样式变量 */
   --el-menu-active-bg-color: #fdf2f2;
   --el-menu-hover-bg-color: #fef7f7;
   --el-menu-text-color: #333;
   --el-menu-active-text-color: #e64340;
+}
+
+/* 新增：右侧内容容器样式 */
+.admin-content-wrapper {
+  width: 100%;
+  height: calc(100% - 56px);
+  padding: 20px;
+  box-sizing: border-box;
+  overflow: auto;
 }
 /* 左侧导航标题 */
 .nav-title {

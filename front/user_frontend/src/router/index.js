@@ -6,6 +6,7 @@ import { ElMessage } from 'element-plus'
 import Login from '../components/Login.vue'
 import Welcome from '../components/Welcome.vue' // 后续创建
 import AdminWelcome from '../components/AdminWelcome.vue' // 后续创建
+import UserManagement from '../components/UserManagement.vue' // 新增：用户管理组件
 
 // 定义路由规则
 const routes = [
@@ -35,6 +36,17 @@ const routes = [
   {
     path: '/:pathMatch(.*)*',
     redirect: '/login'
+  },
+  // 在routes数组中新增：
+  {
+    path: '/user-management',
+    name: 'UserManagement',
+    component: () => import('../components/UserManagement.vue'), // 懒加载组件
+    meta: {
+      title: '用户管理',
+      requireAuth: true,
+      isAdmin: true // 仅管理员可访问
+    }
   }
 ]
 
